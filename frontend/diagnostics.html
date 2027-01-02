@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Muse Desktop Bridge — Phase 1 Compatibility Diagnostics</title>
+  <style>
+    :root {
+      --bg: #0f141b;
+      --panel: #171e29;
+      --panel-alt: #1d2634;
+      --border: #2c384b;
+      --text: #e6edf5;
+      --muted: #93a4ba;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+    .subtitle {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .nav-links {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .btn, button {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover, button:hover {
+      border-color: var(--accent);
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: var(--danger);
+      color: #fecaca;
+    }
+
+    main {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 0.96rem;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.ok { color: #86efac; border-color: rgba(34,197,94,0.4); background: rgba(34,197,94,0.12); }
+    .badge.warn { color: #fde68a; border-color: rgba(245,158,11,0.4); background: rgba(245,158,11,0.12); }
+
+    .col-6 { grid-column: span 6; }
+    .col-12 { grid-column: span 12; }
+    .col-4 { grid-column: span 4; }
+    .col-8 { grid-column: span 8; }
+    @media (max-width: 980px) {
+      .col-6, .col-4, .col-8 { grid-column: span 12; }
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    input[type="text"], textarea, select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.9rem;
+      font-family: var(--sans);
+    }
+    input[type="text"]:focus, textarea:focus, canvas:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .scroll-box {
+      height: 190px;
+      overflow-y: auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-size: 0.85rem;
+    }
+    .scroll-item {
+      padding: 6px 8px;
+      border-bottom: 1px solid #1e2633;
+      display: flex;
+      justify-content: space-between;
+    }
+    .scroll-item.target-highlight {
+      background: rgba(59, 130, 246, 0.16);
+      border-left: 3px solid var(--accent);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      display: inline-block;
+      width: 100%;
+    }
+    canvas {
+      width: 100%;
+      max-width: 640px;
+      height: auto;
+      aspect-ratio: 16 / 10;
+      display: block;
+      background: #0b1017;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    #sim-app-canvas {
+      max-width: 560px;
+      aspect-ratio: 16 / 11;
+    }
+
+    .matrix {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 8px;
+    }
+    .probe-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.8rem;
+    }
+    .probe-item .label { color: var(--muted); display: block; font-size: 0.75rem; }
+    .probe-item .val { font-weight: 600; font-family: var(--mono); }
+    .probe-item.pass { border-color: rgba(34,197,94,0.5); }
+    .probe-item.pass .val { color: #86efac; }
+
+    #event-log {
+      height: 240px;
+      overflow-y: auto;
+      background: #0a0e14;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      white-space: pre-wrap;
+    }
+    .log-entry { padding: 2px 0; border-bottom: 1px dashed #1b222d; }
+    .log-trusted { color: #86efac; }
+    .log-untrusted { color: #fde68a; }
+    .hint { font-size: 0.8rem; color: var(--muted); margin: 0; }
+
+    .aria-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .aria-overlay.active button {
+      position: absolute;
+      background: rgba(59, 130, 246, 0.08);
+      border: 1px dashed rgba(96, 165, 250, 0.55);
+      color: transparent;
+      pointer-events: auto;
+      padding: 0;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Muse Desktop Bridge — Phase 1 Compatibility Diagnostics</h1>
+      <div class="subtitle">
+        Determine how Muse observes and interacts with HTML DOM elements vs. interactive &lt;canvas&gt; surfaces.
+      </div>
+    </div>
+    <div class="nav-links">
+      <a class="btn" href="index.html" id="open-bridge-link">Open Live Bridge</a>
+      <button type="button" id="copy-report-btn">Copy JSON Report</button>
+      <button type="button" id="save-report-btn" class="btn-primary">Save Report to Backend</button>
+      <button type="button" id="clear-log-btn" class="btn-danger">Clear Log</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Live Compatibility Probe Summary -->
+    <section class="card col-12" aria-label="Detected Capabilities">
+      <h2>
+        Observed Muse Interaction Signals
+        <span class="badge" id="mode-badge">Waiting for events</span>
+      </h2>
+      <p class="hint">
+        Ask Muse to interact with the controls below (DOM button, text field, scroll box, and canvas buttons).
+        <code>isTrusted=true</code> indicates browser-level / CDP / OS pointer events; <code>isTrusted=false</code> indicates synthetic JS events.
+      </p>
+      <div class="matrix" id="capability-matrix">
+        <div class="probe-item" id="probe-dom-click">
+          <span class="label">1. Normal DOM Button Click</span>
+          <span class="val">NOT TESTED</span>
+        </div>
+        <div class="probe-item" id="probe-text-input">
+          <span class="label">2. Text Input / Typing</span>
+          <span class="val">NOT TESTED</span>
+        </div>
+        <div class="probe-item" id="probe-dom-scroll">
+          <span class="label">3. Scrollable Region</span>
+          <span class="val">NOT TESTED</span>
+        </div>
+        <div class="probe-item" id="probe-canvas-pointer">
+          <span class="label">4. Canvas Pointer / Coords</span>
+          <span class="val">NOT TESTED</span>
+        </div>
+        <div class="probe-item" id="probe-canvas-keyboard">
+          <span class="label">5. Canvas Keyboard Focus</span>
+          <span class="val">NOT TESTED</span>
+        </div>
+        <div class="probe-item" id="probe-sim-app">
+          <span class="label">6. Simulated App Task</span>
+          <span class="val">NOT TESTED</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1. Normal HTML Controls + 2. Text Input -->
+    <section class="card col-6" aria-label="Standard DOM Controls">
+      <h2>
+        A. Standard HTML Controls (DOM + Accessibility Tree)
+        <span class="badge" id="dom-counter-badge">Clicks: 0</span>
+      </h2>
+      <div class="row">
+        <button type="button" id="dom-test-btn" class="btn-primary" aria-label="Standard HTML diagnostic button">
+          Click Me (DOM Button)
+        </button>
+        <button type="button" id="dom-secondary-btn" aria-label="Toggle status flag">
+          Toggle Flag: <span id="dom-flag-state">OFF</span>
+        </button>
+        <select id="dom-select" aria-label="Sample application selector">
+          <option value="none">Select sample option...</option>
+          <option value="calc">Calculator Test</option>
+          <option value="notepad">Notepad Test</option>
+          <option value="scroll">Scroll Test</option>
+        </select>
+      </div>
+
+      <label for="diag-text-input" class="hint">Text Input (tests typing, input, change, and keyboard events):</label>
+      <div class="row">
+        <input
+          type="text"
+          id="diag-text-input"
+          aria-label="Diagnostic text input"
+          placeholder="Type 'Hello Muse' here..."
+          style="flex:1; min-width: 220px;"
+        />
+        <button type="button" id="clear-text-btn">Clear</button>
+      </div>
+      <div class="hint">
+        Current text value: <strong id="text-echo">(empty)</strong> |
+        Input method seen: <strong id="input-method-seen">none</strong>
+      </div>
+    </section>
+
+    <!-- 3. Scrollable Region -->
+    <section class="card col-6" aria-label="Scrollable Region">
+      <h2>
+        B. Scrollable Region
+        <span class="badge" id="scroll-badge">scrollTop: 0px (0%)</span>
+      </h2>
+      <p class="hint">Ask Muse to scroll down inside this container to reveal Item #25.</p>
+      <div class="scroll-box" id="diag-scroll-box" tabindex="0" aria-label="Diagnostic scrollable list"></div>
+    </section>
+
+    <!-- 4. Canvas with Visible Interactive Controls -->
+    <section class="card col-6" aria-label="Canvas Coordinate Interactive Surface">
+      <h2>
+        C. Pure &lt;canvas&gt; Interactive Controls (No Inner DOM Nodes)
+        <span class="badge" id="canvas-state-badge">Counter: 0</span>
+      </h2>
+      <p class="hint">
+        Tests whether Muse can read visual canvas controls and send coordinate-based clicks, drags, wheel, and keyboard input.
+        Click the numbered targets, toggle switch, or drag the slider directly on the canvas.
+      </p>
+      <div class="row">
+        <label style="font-size:0.8rem; display:flex; align-items:center; gap:6px;">
+          <input type="checkbox" id="toggle-aria-overlay" />
+          Enable Experimental ARIA Overlay (simulates UIA accessibility bridge)
+        </label>
+      </div>
+      <div class="canvas-wrap">
+        <canvas
+          id="diag-canvas"
+          width="640"
+          height="400"
+          tabindex="0"
+          role="application"
+          aria-label="Interactive canvas diagnostic surface with buttons, slider, and target grid"
+        ></canvas>
+        <div class="aria-overlay" id="aria-overlay" aria-hidden="true"></div>
+      </div>
+      <div class="hint" id="canvas-readout">
+        Last canvas event: none | Focus: unfocused | Hover: —
+      </div>
+    </section>
+
+    <!-- 5. Simulated Application Interface (Canvas Calculator + Mini Note Pad) -->
+    <section class="card col-6" aria-label="Simulated Application Surface">
+      <h2>
+        D. Simulated Windows App Surface (Canvas Calculator + Note)
+        <span class="badge" id="sim-app-badge">Display: 0</span>
+      </h2>
+      <p class="hint">
+        Pure canvas mini-app simulating Windows Calculator + Notepad input. Try asking Muse to compute <code>12 + 7 =</code> or click the note area and type.
+      </p>
+      <canvas
+        id="sim-app-canvas"
+        width="560"
+        height="385"
+        tabindex="0"
+        role="application"
+        aria-label="Simulated calculator and notepad canvas"
+      ></canvas>
+      <div class="hint" id="sim-app-readout">
+        Calculator result: <strong>0</strong> | Note buffer: <strong id="sim-note-echo">(empty)</strong>
+      </div>
+    </section>
+
+    <!-- 6. Visible Interaction-Event Log -->
+    <section class="card col-12" aria-label="Interaction Event Log">
+      <h2>
+        E. Visible Interaction-Event Log
+        <span class="badge" id="log-count-badge">0 events</span>
+      </h2>
+      <div id="event-log" role="log" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const state = {
+        domClicks: 0,
+        domFlag: false,
+        canvasCounter: 0,
+        canvasToggle: false,
+        sliderValue: 45,
+        draggingSlider: false,
+        lastCanvasPoint: null,
+        hoverPoint: null,
+        canvasKeys: "",
+        simDisplay: "0",
+        simExpr: "",
+        simNote: "",
+        simFocusArea: "calc", // "calc" | "note"
+        events: [],
+        probes: {
+          domClick: { passed: false, detail: "" },
+          textInput: { passed: false, detail: "" },
+          domScroll: { passed: false, detail: "" },
+          canvasPointer: { passed: false, detail: "" },
+          canvasKeyboard: { passed: false, detail: "" },
+          simApp: { passed: false, detail: "" },
+        },
+        observedMethods: new Set(),
+      };
+
+      const logEl = document.getElementById("event-log");
+      const logCountBadge = document.getElementById("log-count-badge");
+      const modeBadge = document.getElementById("mode-badge");
+
+      function updateProbeUI(id, probeKey, text) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const val = el.querySelector(".val");
+        if (state.probes[probeKey].passed) {
+          el.classList.add("pass");
+        }
+        val.textContent = text;
+      }
+
+      function refreshCapabilitySummary() {
+        const methods = Array.from(state.observedMethods);
+        if (methods.length === 0) {
+          modeBadge.textContent = "Waiting for events";
+          return;
+        }
+        modeBadge.textContent = methods.join(" | ");
+        modeBadge.className = "badge ok";
+      }
+
+      function logEvent(source, evtName, details, evtObj = null) {
+        const trusted = evtObj && typeof evtObj.isTrusted === "boolean" ? evtObj.isTrusted : null;
+        const ts = new Date().toISOString().split("T")[1].slice(0, 12);
+        const entry = {
+          ts,
+          source,
+          event: evtName,
+          isTrusted: trusted,
+          details,
+        };
+        state.events.push(entry);
+        if (state.events.length > 300) state.events.shift();
+
+        if (trusted === true) state.observedMethods.add("trusted-browser-input");
+        if (trusted === false) state.observedMethods.add("synthetic-js-event");
+
+        const line = document.createElement("div");
+        line.className = "log-entry " + (trusted === true ? "log-trusted" : trusted === false ? "log-untrusted" : "");
+        line.textContent = `[${ts}] [${source}] ${evtName} (isTrusted=${trusted}) :: ${JSON.stringify(details)}`;
+        logEl.prepend(line);
+        while (logEl.children.length > 150) {
+          logEl.removeChild(logEl.lastChild);
+        }
+        logCountBadge.textContent = `${state.events.length} events`;
+        refreshCapabilitySummary();
+      }
+
+      // --- A. Standard DOM controls ---
+      const domBtn = document.getElementById("dom-test-btn");
+      const domSecBtn = document.getElementById("dom-secondary-btn");
+      const domSelect = document.getElementById("dom-select");
+      const domCounterBadge = document.getElementById("dom-counter-badge");
+      const domFlagState = document.getElementById("dom-flag-state");
+
+      domBtn.addEventListener("pointerdown", (e) => {
+        logEvent("DOM:Button", "pointerdown", { x: Math.round(e.clientX), y: Math.round(e.clientY), button: e.button }, e);
+      });
+      domBtn.addEventListener("click", (e) => {
+        state.domClicks += 1;
+        domCounterBadge.textContent = `Clicks: ${state.domClicks}`;
+        state.probes.domClick = { passed: true, detail: `clicks=${state.domClicks}, trusted=${e.isTrusted}` };
+        updateProbeUI("probe-dom-click", "domClick", `PASS (${state.domClicks}x, trusted=${e.isTrusted})`);
+        logEvent("DOM:Button", "click", { clicks: state.domClicks, clientX: Math.round(e.clientX), clientY: Math.round(e.clientY) }, e);
+      });
+      domSecBtn.addEventListener("click", (e) => {
+        state.domFlag = !state.domFlag;
+        domFlagState.textContent = state.domFlag ? "ON" : "OFF";
+        logEvent("DOM:Toggle", "click", { flag: state.domFlag }, e);
+      });
+      domSelect.addEventListener("change", (e) => {
+        logEvent("DOM:Select", "change", { value: domSelect.value }, e);
+      });
+
+      const textInput = document.getElementById("diag-text-input");
+      const textEcho = document.getElementById("text-echo");
+      const inputMethodSeen = document.getElementById("input-method-seen");
+      document.getElementById("clear-text-btn").addEventListener("click", () => {
+        textInput.value = "";
+        textEcho.textContent = "(empty)";
+      });
+      ["keydown", "beforeinput", "input", "change"].forEach((evtType) => {
+        textInput.addEventListener(evtType, (e) => {
+          textEcho.textContent = textInput.value || "(empty)";
+          const method = `${evtType}(trusted=${e.isTrusted})`;
+          inputMethodSeen.textContent = method;
+          if (textInput.value.length > 0) {
+            state.probes.textInput = { passed: true, detail: `${method} len=${textInput.value.length}` };
+            updateProbeUI("probe-text-input", "textInput", `PASS (${method})`);
+          }
+          logEvent("DOM:TextInput", evtType, {
+            key: e.key || undefined,
+            data: e.data || undefined,
+            value: textInput.value,
+          }, e);
+        });
+      });
+
+      // --- B. Scrollable Region ---
+      const scrollBox = document.getElementById("diag-scroll-box");
+      const scrollBadge = document.getElementById("scroll-badge");
+      for (let i = 1; i <= 30; i++) {
+        const div = document.createElement("div");
+        div.className = "scroll-item" + (i === 25 ? " target-highlight" : "");
+        div.id = `scroll-item-${i}`;
+        div.innerHTML = `<span>Item #${i}${i === 25 ? " — Target Anchor" : ""}</span><span>Line ${i * 10}</span>`;
+        scrollBox.appendChild(div);
+      }
+      scrollBox.addEventListener("wheel", (e) => {
+        logEvent("DOM:ScrollBox", "wheel", { deltaX: e.deltaX, deltaY: e.deltaY }, e);
+      }, { passive: true });
+      scrollBox.addEventListener("scroll", (e) => {
+        const maxScroll = Math.max(1, scrollBox.scrollHeight - scrollBox.clientHeight);
+        const pct = Math.round((scrollBox.scrollTop / maxScroll) * 100);
+        scrollBadge.textContent = `scrollTop: ${Math.round(scrollBox.scrollTop)}px (${pct}%)`;
+        if (scrollBox.scrollTop > 20) {
+          state.probes.domScroll = { passed: true, detail: `scrollTop=${Math.round(scrollBox.scrollTop)}px` };
+          updateProbeUI("probe-dom-scroll", "domScroll", `PASS (${pct}%)`);
+        }
+        logEvent("DOM:ScrollBox", "scroll", { scrollTop: Math.round(scrollBox.scrollTop), pct }, e);
+      });
+
+      // --- C. Pure Canvas Diagnostic Surface ---
+      const canvas = document.getElementById("diag-canvas");
+      const ctx = canvas.getContext("2d");
+      const canvasStateBadge = document.getElementById("canvas-state-badge");
+      const canvasReadout = document.getElementById("canvas-readout");
+      const ariaOverlay = document.getElementById("aria-overlay");
+      const toggleAria = document.getElementById("toggle-aria-overlay");
+
+      const canvasControls = [
+        { id: "inc", label: "+1 Counter", x: 24, y: 28, w: 140, h: 46, color: "#2563eb" },
+        { id: "reset", label: "Reset", x: 180, y: 28, w: 100, h: 46, color: "#334155" },
+        { id: "toggle", label: "Toggle Switch", x: 298, y: 28, w: 160, h: 46, color: "#0f766e" },
+        { id: "t1", label: "Target A", x: 24, y: 170, w: 110, h: 52, color: "#7c3aed" },
+        { id: "t2", label: "Target B", x: 150, y: 170, w: 110, h: 52, color: "#db2777" },
+        { id: "t3", label: "Target C", x: 276, y: 170, w: 110, h: 52, color: "#d97706" },
+      ];
+      const sliderRect = { x: 24, y: 112, w: 434, h: 24 };
+
+      function toCanvasCoords(canvasEl, clientX, clientY) {
+        const rect = canvasEl.getBoundingClientRect();
+        const scaleX = canvasEl.width / rect.width;
+        const scaleY = canvasEl.height / rect.height;
+        return {
+          x: Math.round((clientX - rect.left) * scaleX),
+          y: Math.round((clientY - rect.top) * scaleY),
+          cssX: Math.round(clientX - rect.left),
+          cssY: Math.round(clientY - rect.top),
+        };
+      }
+
+      function renderDiagCanvas() {
+        ctx.fillStyle = "#0b1017";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Subtle coordinate grid
+        ctx.strokeStyle = "#16202e";
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= canvas.width; gx += 40) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, canvas.height); ctx.stroke();
+        }
+        for (let gy = 0; gy <= canvas.height; gy += 40) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(canvas.width, gy); ctx.stroke();
+        }
+
+        // Draw buttons
+        for (const c of canvasControls) {
+          ctx.fillStyle = c.id === "toggle" && state.canvasToggle ? "#16a34a" : c.color;
+          ctx.fillRect(c.x, c.y, c.w, c.h);
+          ctx.strokeStyle = "#94a3b8";
+          ctx.strokeRect(c.x, c.y, c.w, c.h);
+          ctx.fillStyle = "#f8fafc";
+          ctx.font = "600 14px system-ui, sans-serif";
+          const txt = c.id === "toggle" ? `Toggle: ${state.canvasToggle ? "ON" : "OFF"}` : c.label;
+          ctx.fillText(txt, c.x + 12, c.y + 28);
+        }
+
+        // Draw slider
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "13px system-ui, sans-serif";
+        ctx.fillText(`Canvas Drag Slider: ${state.sliderValue}%`, sliderRect.x, sliderRect.y - 8);
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(sliderRect.x, sliderRect.y, sliderRect.w, sliderRect.h);
+        const fillW = Math.round((state.sliderValue / 100) * sliderRect.w);
+        ctx.fillStyle = "#3b82f6";
+        ctx.fillRect(sliderRect.x, sliderRect.y, fillW, sliderRect.h);
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(sliderRect.x + fillW - 5, sliderRect.y - 3, 10, sliderRect.h + 6);
+
+        // Status area & keyboard buffer
+        ctx.fillStyle = "#111827";
+        ctx.fillRect(24, 245, 592, 130);
+        ctx.strokeStyle = document.activeElement === canvas ? "#3b82f6" : "#334155";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(24, 245, 592, 130);
+
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "14px ui-monospace, monospace";
+        ctx.fillText(`Canvas Counter: ${state.canvasCounter}   Focus: ${document.activeElement === canvas ? "FOCUSED" : "UNFOCUSED"}`, 38, 272);
+        ctx.fillText(`Keyboard Buffer: ${state.canvasKeys || "(click canvas & type)"}`, 38, 302);
+        ctx.fillText(`Last Click: ${state.lastCanvasPoint ? `(${state.lastCanvasPoint.x}, ${state.lastCanvasPoint.y})` : "none"}`, 38, 332);
+        ctx.fillText(`ARIA Overlay: ${toggleAria.checked ? "ENABLED" : "DISABLED"}`, 38, 360);
+
+        // Crosshair on last click
+        if (state.lastCanvasPoint) {
+          const p = state.lastCanvasPoint;
+          ctx.strokeStyle = "#22c55e";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      function handleCanvasAction(pt, triggerName, evt) {
+        state.lastCanvasPoint = pt;
+        let hit = null;
+        for (const c of canvasControls) {
+          if (pt.x >= c.x && pt.x <= c.x + c.w && pt.y >= c.y && pt.y <= c.y + c.h) {
+            hit = c.id;
+            if (c.id === "inc") state.canvasCounter += 1;
+            else if (c.id === "reset") state.canvasCounter = 0;
+            else if (c.id === "toggle") state.canvasToggle = !state.canvasToggle;
+            else state.canvasCounter += 10;
+            break;
+          }
+        }
+        if (pt.x >= sliderRect.x && pt.x <= sliderRect.x + sliderRect.w && pt.y >= sliderRect.y - 6 && pt.y <= sliderRect.y + sliderRect.h + 6) {
+          hit = "slider";
+          state.sliderValue = Math.max(0, Math.min(100, Math.round(((pt.x - sliderRect.x) / sliderRect.w) * 100)));
+        }
+        canvasStateBadge.textContent = `Counter: ${state.canvasCounter}`;
+        canvasReadout.textContent = `Last canvas event: ${triggerName} @ (${pt.x}, ${pt.y}) hit=${hit || "background"} | Focus: ${document.activeElement === canvas ? "FOCUSED" : "unfocused"}`;
+        state.probes.canvasPointer = { passed: true, detail: `(${pt.x},${pt.y}) hit=${hit || "surface"}` };
+        updateProbeUI("probe-canvas-pointer", "canvasPointer", `PASS (${pt.x},${pt.y} ${hit || "bg"})`);
+        renderDiagCanvas();
+        logEvent("Canvas:Diag", triggerName, { x: pt.x, y: pt.y, hit, counter: state.canvasCounter }, evt);
+      }
+
+      function buildAriaOverlay() {
+        ariaOverlay.innerHTML = "";
+        ariaOverlay.className = "aria-overlay" + (toggleAria.checked ? " active" : "");
+        ariaOverlay.setAttribute("aria-hidden", toggleAria.checked ? "false" : "true");
+        if (!toggleAria.checked) return;
+
+        for (const c of canvasControls) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = c.label;
+          btn.setAttribute("aria-label", `Canvas ${c.label}`);
+          btn.style.left = `${(c.x / canvas.width) * 100}%`;
+          btn.style.top = `${(c.y / canvas.height) * 100}%`;
+          btn.style.width = `${(c.w / canvas.width) * 100}%`;
+          btn.style.height = `${(c.h / canvas.height) * 100}%`;
+          btn.addEventListener("click", (e) => {
+            const pt = { x: c.x + Math.round(c.w / 2), y: c.y + Math.round(c.h / 2) };
+            handleCanvasAction(pt, "aria-overlay-click", e);
+          });
+          ariaOverlay.appendChild(btn);
+        }
+      }
+      toggleAria.addEventListener("change", () => {
+        buildAriaOverlay();
+        renderDiagCanvas();
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        canvas.focus();
+        const pt = toCanvasCoords(canvas, e.clientX, e.clientY);
+        if (pt.x >= sliderRect.x && pt.x <= sliderRect.x + sliderRect.w && pt.y >= sliderRect.y - 6 && pt.y <= sliderRect.y + sliderRect.h + 6) {
+          state.draggingSlider = true;
+        }
+        handleCanvasAction(pt, "pointerdown", e);
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        const pt = toCanvasCoords(canvas, e.clientX, e.clientY);
+        state.hoverPoint = pt;
+        if (state.draggingSlider) {
+          state.sliderValue = Math.max(0, Math.min(100, Math.round(((pt.x - sliderRect.x) / sliderRect.w) * 100)));
+          renderDiagCanvas();
+        }
+      });
+      window.addEventListener("pointerup", () => { state.draggingSlider = false; });
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        state.sliderValue = Math.max(0, Math.min(100, state.sliderValue + (e.deltaY < 0 ? 5 : -5)));
+        renderDiagCanvas();
+        logEvent("Canvas:Diag", "wheel", { deltaY: e.deltaY, sliderValue: state.sliderValue }, e);
+      }, { passive: false });
+      canvas.addEventListener("keydown", (e) => {
+        if (e.key.length === 1) state.canvasKeys = (state.canvasKeys + e.key).slice(-36);
+        else if (e.key === "Backspace") state.canvasKeys = state.canvasKeys.slice(0, -1);
+        else if (e.key === "Enter") state.canvasCounter += 1;
+        state.probes.canvasKeyboard = { passed: true, detail: `key=${e.key}` };
+        updateProbeUI("probe-canvas-keyboard", "canvasKeyboard", `PASS (key=${e.key})`);
+        renderDiagCanvas();
+        logEvent("Canvas:Diag", "keydown", { key: e.key, code: e.code, ctrl: e.ctrlKey, alt: e.altKey }, e);
+      });
+
+      // --- D. Simulated App Canvas (Mini Calculator + Note) ---
+      const simCanvas = document.getElementById("sim-app-canvas");
+      const simCtx = simCanvas.getContext("2d");
+      const simBadge = document.getElementById("sim-app-badge");
+      const simReadout = document.getElementById("sim-app-readout");
+      const simButtons = [
+        ["7", "8", "9", "/"],
+        ["4", "5", "6", "*"],
+        ["1", "2", "3", "-"],
+        ["C", "0", "=", "+"],
+      ];
+      const simKeyMap = [];
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          simKeyMap.push({
+            label: simButtons[r][c],
+            x: 20 + c * 62,
+            y: 92 + r * 54,
+            w: 54,
+            h: 46,
+          });
+        }
+      }
+      const simNoteRect = { x: 286, y: 52, w: 254, h: 254 };
+
+      function evalCalcExpr(expr) {
+        if (!/^[0-9+\-*/. ()]+$/.test(expr)) return "ERR";
+        try {
+          const val = Function(`"use strict"; return (${expr});`)();
+          return Number.isFinite(val) ? String(val) : "ERR";
+        } catch {
+          return "ERR";
+        }
+      }
+
+      function applySimCalcKey(k) {
+        if (k === "C" || k === "Escape") {
+          state.simExpr = "";
+          state.simDisplay = "0";
+        } else if (k === "=" || k === "Enter") {
+          if (state.simExpr) {
+            state.simDisplay = evalCalcExpr(state.simExpr);
+            state.simExpr = state.simDisplay === "ERR" ? "" : state.simDisplay;
+            state.probes.simApp = { passed: true, detail: `calc=${state.simDisplay}` };
+            updateProbeUI("probe-sim-app", "simApp", `PASS (calc=${state.simDisplay})`);
+          }
+        } else if ("0123456789+-*/.".includes(k)) {
+          state.simExpr += k;
+          state.simDisplay = state.simExpr;
+        }
+        simBadge.textContent = `Display: ${state.simDisplay}`;
+        simReadout.innerHTML = `Calculator result: <strong>${state.simDisplay}</strong> | Note buffer: <strong id="sim-note-echo">${state.simNote || "(empty)"}</strong>`;
+      }
+
+      function renderSimCanvas() {
+        simCtx.fillStyle = "#0e1520";
+        simCtx.fillRect(0, 0, simCanvas.width, simCanvas.height);
+
+        // Title bar
+        simCtx.fillStyle = "#1e293b";
+        simCtx.fillRect(0, 0, simCanvas.width, 34);
+        simCtx.fillStyle = "#e2e8f0";
+        simCtx.font = "600 13px system-ui, sans-serif";
+        simCtx.fillText("Simulated Windows Apps (Canvas Only)", 14, 22);
+
+        // Calc display
+        simCtx.fillStyle = "#090d14";
+        simCtx.fillRect(20, 44, 240, 38);
+        simCtx.strokeStyle = state.simFocusArea === "calc" ? "#3b82f6" : "#334155";
+        simCtx.strokeRect(20, 44, 240, 38);
+        simCtx.fillStyle = "#86efac";
+        simCtx.font = "600 20px ui-monospace, monospace";
+        simCtx.fillText(state.simDisplay.slice(-16), 30, 70);
+
+        for (const b of simKeyMap) {
+          simCtx.fillStyle = b.label === "=" ? "#2563eb" : b.label === "C" ? "#7f1d1d" : "#1f2937";
+          simCtx.fillRect(b.x, b.y, b.w, b.h);
+          simCtx.strokeStyle = "#475569";
+          simCtx.strokeRect(b.x, b.y, b.w, b.h);
+          simCtx.fillStyle = "#f8fafc";
+          simCtx.font = "600 17px system-ui, sans-serif";
+          simCtx.fillText(b.label, b.x + 21, b.y + 29);
+        }
+
+        // Mini Notepad
+        simCtx.fillStyle = "#0b111a";
+        simCtx.fillRect(simNoteRect.x, simNoteRect.y, simNoteRect.w, simNoteRect.h);
+        simCtx.strokeStyle = state.simFocusArea === "note" ? "#3b82f6" : "#334155";
+        simCtx.strokeRect(simNoteRect.x, simNoteRect.y, simNoteRect.w, simNoteRect.h);
+        simCtx.fillStyle = "#94a3b8";
+        simCtx.font = "12px system-ui, sans-serif";
+        simCtx.fillText("Simulated Notepad (click & type):", simNoteRect.x + 10, simNoteRect.y + 20);
+        simCtx.fillStyle = "#f1f5f9";
+        simCtx.font = "14px ui-monospace, monospace";
+        const words = (state.simNote || "(empty)").match(/.{1,24}/g) || ["(empty)"];
+        words.slice(0, 10).forEach((line, idx) => {
+          simCtx.fillText(line, simNoteRect.x + 10, simNoteRect.y + 46 + idx * 20);
+        });
+      }
+
+      simCanvas.addEventListener("pointerdown", (e) => {
+        simCanvas.focus();
+        const pt = toCanvasCoords(simCanvas, e.clientX, e.clientY);
+        if (pt.x >= simNoteRect.x && pt.x <= simNoteRect.x + simNoteRect.w && pt.y >= simNoteRect.y && pt.y <= simNoteRect.y + simNoteRect.h) {
+          state.simFocusArea = "note";
+          renderSimCanvas();
+          logEvent("Canvas:SimApp", "focus-note", pt, e);
+          return;
+        }
+        state.simFocusArea = "calc";
+        for (const b of simKeyMap) {
+          if (pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h) {
+            applySimCalcKey(b.label);
+            renderSimCanvas();
+            logEvent("Canvas:SimApp", "calc-click", { button: b.label, display: state.simDisplay }, e);
+            return;
+          }
+        }
+        renderSimCanvas();
+      });
+      simCanvas.addEventListener("keydown", (e) => {
+        if (state.simFocusArea === "note") {
+          if (e.key.length === 1) state.simNote += e.key;
+          else if (e.key === "Backspace") state.simNote = state.simNote.slice(0, -1);
+          if (state.simNote.length > 0) {
+            state.probes.simApp = { passed: true, detail: `noteLen=${state.simNote.length}` };
+            updateProbeUI("probe-sim-app", "simApp", `PASS (note len=${state.simNote.length})`);
+          }
+          simReadout.innerHTML = `Calculator result: <strong>${state.simDisplay}</strong> | Note buffer: <strong id="sim-note-echo">${state.simNote || "(empty)"}</strong>`;
+        } else {
+          applySimCalcKey(e.key);
+        }
+        renderSimCanvas();
+        logEvent("Canvas:SimApp", "keydown", { focus: state.simFocusArea, key: e.key }, e);
+      });
+
+      // --- Report & Controls ---
+      function buildDiagnosticReport() {
+        return {
+          generatedAt: new Date().toISOString(),
+          url: window.location.href,
+          userAgent: navigator.userAgent,
+          devicePixelRatio: window.devicePixelRatio,
+          observedMethods: Array.from(state.observedMethods),
+          probes: state.probes,
+          recentEvents: state.events.slice(-40),
+        };
+      }
+
+      document.getElementById("copy-report-btn").addEventListener("click", async () => {
+        const text = JSON.stringify(buildDiagnosticReport(), null, 2);
+        try {
+          await navigator.clipboard.writeText(text);
+          logEvent("Diagnostics", "copy-report", { bytes: text.length });
+        } catch {
+          console.log(text);
+          logEvent("Diagnostics", "copy-report-fallback-console", { bytes: text.length });
+        }
+      });
+
+      document.getElementById("save-report-btn").addEventListener("click", async () => {
+        const report = buildDiagnosticReport();
+        if (window.location.protocol === "file:") {
+          logEvent("Diagnostics", "save-skipped-file-protocol", { note: "Start local server to save directly to backend." });
+          return;
+        }
+        try {
+          const boot = await fetch("/api/session/bootstrap").then((r) => r.json());
+          const resp = await fetch("/api/diagnostics/report", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Bridge-Token": boot.session_token || "",
+            },
+            body: JSON.stringify(report),
+          });
+          const data = await resp.json();
+          logEvent("Diagnostics", "saved-to-backend", data);
+        } catch (err) {
+          logEvent("Diagnostics", "save-error", { error: String(err) });
+        }
+      });
+
+      document.getElementById("clear-log-btn").addEventListener("click", () => {
+        state.events = [];
+        logEl.innerHTML = "";
+        logCountBadge.textContent = "0 events";
+      });
+
+      // Expose read-only diagnostics state for automated verification
+      window.__MUSE_DIAGNOSTICS__ = {
+        getReport: buildDiagnosticReport,
+        state,
+      };
+
+      renderDiagCanvas();
+      renderSimCanvas();
+    })();
+  </script>
+</body>
+</html>

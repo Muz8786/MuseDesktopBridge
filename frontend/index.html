@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Muse Desktop Bridge</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Minimal Whole-Screen Remote Control Bar -->
+    <header class="toolbar" role="toolbar" aria-label="Remote Control Bar">
+      <div class="brand-group">
+        <span class="dot disconnected" id="conn-dot"></span>
+        <span class="brand">Muse Desktop Bridge</span>
+        <span class="pill viewonly" id="mode-status">VIEW-ONLY</span>
+      </div>
+
+      <div class="metrics-group" aria-live="polite">
+        <span id="res-indicator">--</span>
+        <span class="sep">·</span>
+        <span id="fps-indicator">0 FPS</span>
+        <span class="sep">·</span>
+        <span id="latency-indicator">-- ms</span>
+      </div>
+
+      <div class="actions-group">
+        <select id="target-select" aria-label="Screen or application selection" title="Switch between Whole Screen or any open app window">
+          <option value='{"target_type":"desktop","monitor_index":1}'>Whole Screen</option>
+        </select>
+        <select id="fps-select" aria-label="Frame rate selection" title="Target stream FPS">
+          <option value="15">15 FPS (Cool)</option>
+          <option value="30" selected>30 FPS</option>
+          <option value="60">60 FPS</option>
+        </select>
+        <button type="button" id="split-screen-btn" title="Dock Chrome to the right half so desktop apps are visible on the left">Split Screen</button>
+        <button type="button" id="start-capture-btn" class="btn-primary" hidden>Start Screen</button>
+
+        <div class="preset-group" role="group" aria-label="Control presets">
+          <button type="button" id="preset-view-btn" class="preset-btn active" aria-label="View Only Mode">View Only</button>
+          <button type="button" id="preset-safe-btn" class="preset-btn" aria-label="Safe Control Mode">Safe Control</button>
+          <button type="button" id="preset-full-btn" class="preset-btn" aria-label="Full Control Mode">Full Control</button>
+        </div>
+
+        <button type="button" id="toggle-drawer-btn" aria-label="Open Action Log and Health Drawer">Log</button>
+        <button type="button" id="fullscreen-btn" aria-label="Fullscreen">Fullscreen</button>
+        <button type="button" id="emergency-stop-btn" class="btn-emergency" aria-label="Emergency Stop" title="Stop (or press Ctrl+Alt+Shift+Esc anywhere)">Stop</button>
+      </div>
+    </header>
+
+    <div class="notice-strip" id="warning-banner" role="status"></div>
+
+    <!-- Full-Viewport Whole-Screen Mirror Surface -->
+    <main class="stage-wrap" id="stage-wrap">
+      <canvas
+        id="mirror-canvas"
+        tabindex="0"
+        role="application"
+        aria-label="Live Windows Desktop Remote Control Surface"
+      ></canvas>
+      <div class="empty-state" id="empty-state">
+        <p id="empty-msg">Connecting to local desktop stream...</p>
+      </div>
+
+      <!-- Optional Slide-Over Drawer (Hidden by default so screen stays clean) -->
+      <aside class="drawer" id="side-drawer" hidden aria-label="Session Log and Health">
+        <div class="drawer-header">
+          <strong>Session Log &amp; Health</strong>
+          <button type="button" id="close-drawer-btn" aria-label="Close drawer">×</button>
+        </div>
+
+        <div class="drawer-section">
+          <div class="drawer-title">Health &amp; Safety</div>
+          <div class="health-grid" id="health-summary">Loading...</div>
+          <div class="hint-line">Global Laptop Kill Switch: <code>Ctrl+Alt+Shift+Esc</code> · Auto View-Only: <code>60s idle</code></div>
+        </div>
+
+        <div class="drawer-section">
+          <div class="drawer-title">Clipboard Sync &amp; Shortcuts</div>
+          <div class="row-gap">
+            <input type="text" id="clip-input" placeholder="Clipboard text..." style="flex:1; min-width:0;" />
+            <button type="button" id="clip-pull-btn">Pull</button>
+            <button type="button" id="clip-push-btn">Push</button>
+          </div>
+          <div class="row-gap" style="margin-top:6px;">
+            <button type="button" class="shortcut-btn" data-key="c" data-ctrl="1">Ctrl+C</button>
+            <button type="button" class="shortcut-btn" data-key="v" data-ctrl="1">Ctrl+V</button>
+            <button type="button" class="shortcut-btn" data-key="Tab" data-alt="1">Alt+Tab</button>
+            <button type="button" class="shortcut-btn" data-key="r" data-meta="1">Win+R</button>
+          </div>
+        </div>
+
+        <div class="drawer-section" style="flex:1; min-height:0; display:flex; flex-direction:column;">
+          <div class="drawer-title">
+            <span>Action Log</span>
+            <button type="button" id="refresh-log-btn" style="padding:2px 8px; font-size:0.72rem;">Refresh</button>
+          </div>
+          <div class="action-log-list" id="action-log-list"></div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Agent Command Mode Panel (visible when control is enabled; hidden in View-Only) -->
+    <section class="agent-panel" id="agent-cmd-panel" hidden aria-label="Agent Command Mode">
+      <div class="agent-head">
+        <div class="brand-group">
+          <strong>Agent Command</strong>
+          <span class="pill viewonly" id="agent-mode-pill">Full Control</span>
+          <span class="agent-status" id="agent-cmd-status">Ready (one JSON command per line)</span>
+        </div>
+        <div class="actions-group">
+          <button type="button" id="agent-clear-btn">Clear</button>
+          <button type="button" id="agent-abort-btn" class="btn-emergency" hidden>Abort Batch</button>
+          <button type="button" id="agent-run-btn" class="btn-primary">Run</button>
+        </div>
+      </div>
+      <textarea
+        id="agent-cmd-input"
+        rows="3"
+        spellcheck="false"
+        aria-label="Agent JSON commands, one per line"
+        placeholder='{"action":"open_app","name":"notepad"}&#10;{"action":"type","text":"hello"}&#10;{"action":"key","key":"Enter"}'
+      ></textarea>
+      <pre id="agent-cmd-output" class="agent-output" aria-live="polite" aria-label="Agent command JSON results"></pre>
+    </section>
+  </div>
+
+  <!-- Minimal 1-Click Human Authorization Modal -->
+  <dialog id="approval-dialog" aria-labelledby="approval-title">
+    <h3 id="approval-title">Enable Remote Control?</h3>
+    <p id="approval-summary">
+      Mouse clicks, drags, scrolling, and keystrokes inside this screen mirror will control your Windows desktop.
+      Control automatically reverts to View-Only after 60s of inactivity. Press <strong>Stop</strong> or <code>Ctrl+Alt+Shift+Esc</code> anytime.
+    </p>
+    <div id="approval-code-row" hidden style="margin-bottom:12px;">
+      <label for="approval-code-input" style="font-size:0.82rem; color:#93a3b8;">Approval Code:</label>
+      <input type="text" id="approval-code-input" placeholder="6-digit code" style="margin-left:8px; width:130px;" />
+    </div>
+    <div class="modal-actions">
+      <button type="button" id="approval-cancel-btn">Cancel</button>
+      <button type="button" id="approval-confirm-btn" class="btn-primary">Allow Control</button>
+    </div>
+  </dialog>
+
+  <!-- Destructive Action Confirmation Dialog (Safe Control) -->
+  <dialog id="destructive-dialog" aria-labelledby="destructive-title">
+    <h3 id="destructive-title">Confirm Action?</h3>
+    <p id="destructive-msg">Safe Control blocked a potentially destructive action.</p>
+    <div class="modal-actions">
+      <button type="button" id="destructive-cancel-btn">Cancel</button>
+      <button type="button" id="destructive-confirm-btn" class="btn-emergency">Confirm &amp; Send</button>
+    </div>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
